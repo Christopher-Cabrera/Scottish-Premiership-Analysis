@@ -1,8 +1,4 @@
-
-os
 pandas
 numpy
 requests
 beautifulsoup4
-http.client
-json
