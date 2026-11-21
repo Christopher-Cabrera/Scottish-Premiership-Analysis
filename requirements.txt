@@ -1,0 +1,8 @@
+sqlite3
+os
+pandas
+numpy
+requests
+beautifulsoup4
+http.client
+json
