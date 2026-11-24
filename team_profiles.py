@@ -2,9 +2,13 @@ from re import S
 import sqlite3
 import os
 import pandas as pd
+
+#Establish connection to Database for SQL querying
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 db_path = os.path.join(BASE_DIR, "db", "prem.db")
 
+#Specify team ids, allowing teams to be referenced by name
+##Will be necessary for front end use without access to api info
 teams = {
     "Motherwell": 309,
     "Kilmarnock": 180,
@@ -47,12 +51,14 @@ def get_recent_fixtures(name):
     with sqlite3.connect(db_path) as conn:
         df = pd.read_sql_query(query,conn,params=(f"%{name}%",))
     #return df
-
+#TEST ANY TEAM HERE
 name = "Motherwell"
 fixtures = get_recent_fixtures(name)
 fixture_df = fixtures
 #print(fixtures)
 
+#Query for retrieving all statistics from the last 10 matches of any team
+## Left Join and Subquery needed to Specify ALL stats from 10 unique fixtures rather than 10 most recent stats
 def get_recent_stats(participant_id):
     query = """
     SELECT stat_id, fixture_id, fixture_date, statistics.name, value, participant_id, result
@@ -73,11 +79,59 @@ def get_recent_stats(participant_id):
 """
     with sqlite3.connect(db_path) as conn:
         df = pd.read_sql_query(query, conn, params=(participant_id,participant_id,))
-    return(df)
-participant_id = teams["Celtic"]
-recent_stats = get_recent_stats(participant_id)
-print(recent_stats)
+       ##Convert dataframe with recent statistics in Wide format table
+        wide_fmt_prf = df.pivot_table(
+            index =["fixture_id", "fixture_date"],
+            columns = "name",
+            values = "value",
+            aggfunc="first"
+        ).reset_index()
+        wide_fmt_prf.columns.name = None
+        #convert stats into all numeric values
+        stat_columns = [
+    col for col in wide_fmt_prf.columns
+    if col not in ["fixture_id", "fixture_date"]
+]
+        wide_fmt_prf[stat_columns] = wide_fmt_prf[stat_columns].apply(
+            pd.to_numeric, errors="coerce")
+        return(wide_fmt_prf)
+#table with all stats from last 10 matches of all 12 teams
+all_team_stats = []
+for team_name, participant_id in teams.items():
+    recent_stats = get_recent_stats(participant_id)
+    recent_stats["participant_id"] = participant_id
+    recent_stats["team_name"] = team_name
 
+    all_team_stats.append(recent_stats)
+
+all_team_stats = pd.concat(all_team_stats, ignore_index=True)
+print(all_team_stats)
+
+with sqlite3.connect(db_path) as conn:
+    all_team_stats.to_sql(
+        "team_match_stats",
+        conn,
+        if_exists="replace",
+        index=False
+    )
+
+#print(recent_stats)
+
+#table with average stats for all 12 teams from last 10 matches
+avg_profile = (
+    all_team_stats.drop(columns = ["fixture_id", "fixture_date"])
+    .groupby(["participant_id", "team_name"])
+    .mean()
+    .reset_index())
+
+print(avg_profile)
+with sqlite3.connect(db_path) as conn:
+    avg_profile.to_sql(
+        "team_profiles",
+        conn,
+        if_exists="replace",
+        index=False
+    )
 
 
 
