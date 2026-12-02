@@ -87,10 +87,12 @@ def get_recent_stats(participant_id):
             aggfunc="first"
         ).reset_index()
         wide_fmt_prf.columns.name = None
+        results = df.drop_duplicates("fixture_id").set_index("fixture_id")["result"]
+        wide_fmt_prf["result"] = wide_fmt_prf["fixture_id"].map(results)
         #convert stats into all numeric values
         stat_columns = [
     col for col in wide_fmt_prf.columns
-    if col not in ["fixture_id", "fixture_date"]
+    if col not in ["fixture_id", "fixture_date", "result"]
 ]
         wide_fmt_prf[stat_columns] = wide_fmt_prf[stat_columns].apply(
             pd.to_numeric, errors="coerce")
@@ -118,16 +120,55 @@ with sqlite3.connect(db_path) as conn:
 #print(recent_stats)
 
 #table with average stats for all 12 teams from last 10 matches
+stat_columns = [
+    column
+    for column in all_team_stats.columns
+    if column not in [
+        "fixture_id",
+        "fixture_date",
+        "result",
+        "participant_id",
+        "team_name",
+    ]
+]
+team_columns = ["participant_id", "team_name"]
+
 avg_profile = (
-    all_team_stats.drop(columns = ["fixture_id", "fixture_date"])
-    .groupby(["participant_id", "team_name"])
+    all_team_stats.groupby(team_columns)[stat_columns]
     .mean()
-    .reset_index())
+    .reset_index()
+)
 
 print(avg_profile)
 with sqlite3.connect(db_path) as conn:
     avg_profile.to_sql(
         "team_profiles",
+        conn,
+        if_exists="replace",
+        index=False
+    )
+
+alpha = 0.3
+weighted_profiles = []
+for (participant_id, team_name), team_stats in all_team_stats.groupby(team_columns):
+    weighted_averages = (
+        team_stats.sort_values("fixture_date")[stat_columns]
+        .ewm(alpha=alpha, adjust=True, ignore_na=True)
+        .mean()
+        .iloc[-1]
+    )
+    weighted_profiles.append(
+        {
+            "participant_id": participant_id,
+            "team_name": team_name,
+            **weighted_averages.dropna().to_dict(),
+        }
+    )
+
+weighted_profile = pd.DataFrame(weighted_profiles)
+with sqlite3.connect(db_path) as conn:
+    weighted_profile.to_sql(
+        "team_weighted_profiles",
         conn,
         if_exists="replace",
         index=False
