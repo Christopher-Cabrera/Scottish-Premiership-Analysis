@@ -11,7 +11,7 @@ from sklearn.preprocessing import StandardScaler
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 db_path = os.path.join(BASE_DIR, "db", "prem.db")
-recent_matches = 5
+recent_matches = 10
 alpha = 0.3
 
 
