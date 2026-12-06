@@ -63,6 +63,9 @@ def get_match_stats():
             "participant_id",
             "team_name",
         ]
+        and column.strip().casefold() not in {
+            "assists"
+        }
     ]
     match_stats[stat_columns] = match_stats[stat_columns].apply(
         pd.to_numeric,
