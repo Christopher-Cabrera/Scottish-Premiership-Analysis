@@ -98,7 +98,10 @@ def get_team_form(history, stat_columns):
         .mean()
         .iloc[-1]
     )
+    
     return average, weighted_average
+
+
 
 
 def get_match_features(home_history, away_history, stat_columns):
@@ -193,7 +196,7 @@ def train_model():
     return model
 
 
-def evaluate_model(test_fraction=0.2):
+def evaluate_model(test_fraction=0.1):
     if not 0 < test_fraction < 1:
         raise ValueError("test_fraction must be between 0 and 1")
 
