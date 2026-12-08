@@ -216,8 +216,9 @@ def evaluate_model(test_fraction=0.1):
         "balanced_accuracy": balanced_accuracy_score(actual, predictions),
         "training_matches": split,
         "test_matches": len(actual),
+        "actual": actual.reset_index(drop=True).tolist(),
+        "predictions": predictions.tolist()
     }
-
 
 def predict_match(model, home_team, away_team):
     match_stats, stat_columns, teams = get_match_stats()
@@ -272,3 +273,24 @@ def predict_match(model, home_team, away_team):
 
 if __name__ == "__main__":
     print(evaluate_model())
+
+
+#preparation for CSV data loading
+results = evaluate_model()
+metric_df = pd.DataFrame([{
+    "accuracy": results["accuracy"],
+    "balanced_accuracy": results["balanced_accuracy"],
+    "training_matches": results["training_matches"],
+    "test_matches": results["test_matches"]
+}])
+print(metric_df)
+
+outcomes_df = pd.DataFrame({
+    "actual_outcome": results["actual"],
+    "predicted_outcome": results["predictions"]
+})
+
+print(outcomes_df)
+
+metric_df.to_csv("model_metrics.csv", index=False)
+outcomes_df.to_csv("model_outcomes.csv", index=False)
